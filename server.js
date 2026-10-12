@@ -7,7 +7,7 @@ import { seed, background } from './seed.js'
 const PORT = Number(process.env.PORT) || 3000
 const PUBLIC = join(import.meta.dirname, 'public')
 
-const db = new DatabaseSync(join(import.meta.dirname, 'floorplan.db'))
+const db = new DatabaseSync(join(import.meta.dirname, '2316-lakeshore-6.db'))
 db.exec(`CREATE TABLE IF NOT EXISTS items (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   kind TEXT NOT NULL,
