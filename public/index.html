@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Floorplan</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="tools">
+    <button data-tool="select" title="Select / move (V)">Select</button>
+    <button data-tool="wall" title="Draw wall (W). Shift: any angle">Wall</button>
+    <button data-tool="door" title="Add door (D)">Door</button>
+    <button data-tool="window" title="Add window (N)">Window</button>
+    <button data-tool="rect" title="Add rectangle (B)">Rectangle</button>
+    <button data-tool="circle" title="Add circle (C)">Circle</button>
+    <button data-tool="label" title="Add text label (T)">Text</button>
+    <button data-tool="measure" title="Measure distance (M)">Measure</button>
+  </div>
+  <div class="view">
+    <label><input type="checkbox" id="showBg"> Original plan</label>
+    <label><input type="checkbox" id="snap" checked> Snap</label>
+    <button id="zoomOut" title="Zoom out">−</button>
+    <button id="zoomIn" title="Zoom in">+</button>
+    <button id="fit">Fit</button>
+    <button id="reset" title="Delete everything and reload the original plan">Reset</button>
+  </div>
+</header>
+<main>
+  <svg id="plan"></svg>
+  <aside id="panel"></aside>
+</main>
+<footer id="status"></footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>
