@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "start": "node server.js",
+    "deploy": "bash sync.sh",
     "backup": "bash backup.sh"
   }
 }
