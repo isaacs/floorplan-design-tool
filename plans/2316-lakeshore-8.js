@@ -1,4 +1,4 @@
-// Initial plan, traced from initial-floorplan.pdf.
+// Traced from 2316-lakeshore-8.pdf.
 // All values are in inches. Origin is the inside top-left corner.
 // Scale: the bedrooms are 144" wide inside.
 
@@ -84,10 +84,15 @@ const labels = [
   label('Kitchen', 290, 520),
 ]
 
+export const name = '2316 Lakeshore Ave #8'
+
 // Floorplan image, cropped from the PDF at 200 dpi.
+// origin is the image pixel at inch (0, 0).
 export const background = {
   src: '2316-lakeshore-8.jpg',
-  x: -24.1, y: -79.55, w: 389.0, h: 685.2,
+  width: 1340, height: 2360,
+  pxPerInch: 496 / 144,
+  originX: 83, originY: 274,
 }
 
 export const seed = [...walls, ...doors, ...windows, ...fixtures, ...labels]

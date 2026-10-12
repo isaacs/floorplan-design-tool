@@ -3,6 +3,7 @@ const svg = $('#plan')
 const panel = $('#panel')
 const { PI, cos, sin, atan2, hypot, round, abs, max, min } = Math
 
+let plan = null
 let items = []
 let bg = null
 let sel = null
@@ -137,14 +138,17 @@ const api = (method, path, body) => fetch(path, {
   body: body && JSON.stringify(body),
 }).then(r => r.json())
 
+const planApi = (method, path, body) => api(method, `/api/plans/${plan}${path}`, body)
+
 const timers = {}
 const save = it => {
-  clearTimeout(timers[it.id])
-  timers[it.id] = setTimeout(() => api('PUT', `/api/items/${it.id}`, it), 250)
+  const path = `/api/plans/${plan}/items/${it.id}`
+  clearTimeout(timers[path])
+  timers[path] = setTimeout(() => api('PUT', path, it), 250)
 }
 
 const create = async obj => {
-  const it = await api('POST', '/api/items', obj)
+  const it = await planApi('POST', '/items', obj)
   items.push(it)
   select(it.id)
   return it
@@ -153,7 +157,7 @@ const create = async obj => {
 const remove = it => {
   items = items.filter(i => i !== it)
   if (sel === it.id) sel = null
-  api('DELETE', `/api/items/${it.id}`)
+  planApi('DELETE', `/items/${it.id}`)
   update()
 }
 
@@ -618,7 +622,10 @@ svg.addEventListener('wheel', e => {
 
 const fit = () => {
   const r = svg.getBoundingClientRect()
-  const b = { x: -30, y: -30, w: 405, h: 650 }
+  const walls = items.filter(i => i.kind === 'wall')
+  const xs = walls.flatMap(w => [w.x1, w.x2]), ys = walls.flatMap(w => [w.y1, w.y2])
+  const x0 = min(...xs) - 30, y0 = min(...ys) - 30
+  const b = { x: x0, y: y0, w: max(...xs) + 30 - x0, h: max(...ys) + 30 - y0 }
   view.scale = min(r.width / b.w, r.height / b.h)
   view.x = b.x + b.w / 2 - r.width / view.scale / 2
   view.y = b.y + b.h / 2 - r.height / view.scale / 2
@@ -674,15 +681,31 @@ $('#zoomOut').onclick = () => { const r = svg.getBoundingClientRect(); zoomAt(0.
 $('#fit').onclick = fit
 $('#reset').onclick = async () => {
   if (!confirm('Delete everything and load the original plan again?')) return
-  items = (await api('POST', '/api/reset')).items
+  items = (await planApi('POST', '/reset')).items
   sel = null
   update()
 }
 addEventListener('resize', render)
 
-const state = await api('GET', '/api/state')
-items = state.items
-bg = state.background
-setTool('select')
-fit()
-renderPanel()
+const load = async id => {
+  plan = id
+  $('#planSel').value = id
+  const state = await planApi('GET', '/state')
+  items = state.items
+  bg = state.background
+  sel = null
+  measure = null
+  setTool('select')
+  fit()
+  renderPanel()
+}
+
+const plans = await api('GET', '/api/plans')
+$('#planSel').append(...plans.map(p => el('option', { value: p.id, textContent: p.name })))
+$('#planSel').onchange = e => { location.hash = e.target.value }
+const fromHash = () => {
+  const id = decodeURIComponent(location.hash.slice(1))
+  return load(plans.some(p => p.id === id) ? id : plans[0].id)
+}
+addEventListener('hashchange', fromHash)
+await fromHash()

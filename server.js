@@ -1,38 +1,60 @@
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
+import { readdirSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import { extname, join, normalize } from 'node:path'
-import { seed, background } from './seed.js'
 
 const PORT = Number(process.env.PORT) || 3000
 const PUBLIC = join(import.meta.dirname, 'public')
+const PLANS = join(import.meta.dirname, 'plans')
 
-const db = new DatabaseSync(join(import.meta.dirname, '2316-lakeshore-8.db'))
-db.exec(`CREATE TABLE IF NOT EXISTS items (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  kind TEXT NOT NULL,
-  data TEXT NOT NULL
-)`)
+// One plan per file in plans/, stored in <plan id>.db
+const openPlan = async file => {
+  const id = file.replace(/\.js$/, '')
+  const { name, seed, background: b } = await import(join(PLANS, file))
+  const db = new DatabaseSync(join(import.meta.dirname, `${id}.db`))
+  db.exec(`CREATE TABLE IF NOT EXISTS items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL,
+    data TEXT NOT NULL
+  )`)
 
-const insert = db.prepare('INSERT INTO items (kind, data) VALUES (?, ?)')
-const update = db.prepare('UPDATE items SET kind = ?, data = ? WHERE id = ?')
-const remove = db.prepare('DELETE FROM items WHERE id = ?')
-const all = db.prepare('SELECT id, kind, data FROM items ORDER BY id')
+  const insert = db.prepare('INSERT INTO items (kind, data) VALUES (?, ?)')
+  const all = db.prepare('SELECT id, kind, data FROM items ORDER BY id')
 
-const save = ({ id, kind, ...data }) => {
-  const r = insert.run(kind, JSON.stringify(data))
-  return { id: Number(r.lastInsertRowid), kind, ...data }
+  const save = ({ id, kind, ...data }) => {
+    const r = insert.run(kind, JSON.stringify(data))
+    return { id: Number(r.lastInsertRowid), kind, ...data }
+  }
+
+  const reset = () => {
+    db.exec('DELETE FROM items')
+    for (const item of seed) save(item)
+  }
+
+  if (!db.prepare('SELECT 1 FROM items LIMIT 1').get()) reset()
+
+  return {
+    id, name, save, reset,
+    update: db.prepare('UPDATE items SET kind = ?, data = ? WHERE id = ?'),
+    remove: db.prepare('DELETE FROM items WHERE id = ?'),
+    list: () => all.all().map(r => ({ id: r.id, kind: r.kind, ...JSON.parse(r.data) })),
+    // image placement in inches
+    background: {
+      src: b.src,
+      x: -b.originX / b.pxPerInch,
+      y: -b.originY / b.pxPerInch,
+      w: b.width / b.pxPerInch,
+      h: b.height / b.pxPerInch,
+    },
+  }
 }
 
-const reset = () => {
-  db.exec('DELETE FROM items')
-  for (const item of seed) save(item)
+const plans = {}
+for (const f of readdirSync(PLANS).filter(f => f.endsWith('.js')).sort()) {
+  const p = await openPlan(f)
+  plans[p.id] = p
 }
-
-if (!db.prepare('SELECT 1 FROM items LIMIT 1').get()) reset()
-
-const list = () =>
-  all.all().map(r => ({ id: r.id, kind: r.kind, ...JSON.parse(r.data) }))
 
 const types = {
   '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css',
@@ -53,24 +75,29 @@ const send = (res, code, obj) => {
 createServer(async (req, res) => {
   try {
     const { pathname } = new URL(req.url, 'http://x')
-    const m = pathname.match(/^\/api\/items(?:\/(\d+))?$/)
-    if (pathname === '/api/state' && req.method === 'GET') {
-      return send(res, 200, { items: list(), background })
+    if (pathname === '/api/plans' && req.method === 'GET') {
+      return send(res, 200, Object.values(plans).map(({ id, name }) => ({ id, name })))
     }
-    if (pathname === '/api/reset' && req.method === 'POST') {
-      reset()
-      return send(res, 200, { items: list() })
+    const m = pathname.match(/^\/api\/plans\/([^/]+)\/(state|reset|items)(?:\/(\d+))?$/)
+    const plan = m && plans[m[1]]
+    if (m && !plan) return send(res, 404, { error: 'no such plan' })
+    if (m?.[2] === 'state' && req.method === 'GET') {
+      return send(res, 200, { items: plan.list(), background: plan.background })
     }
-    if (m && req.method === 'POST' && !m[1]) {
-      return send(res, 200, save(await body(req)))
+    if (m?.[2] === 'reset' && req.method === 'POST') {
+      plan.reset()
+      return send(res, 200, { items: plan.list() })
     }
-    if (m && req.method === 'PUT' && m[1]) {
+    if (m?.[2] === 'items' && req.method === 'POST' && !m[3]) {
+      return send(res, 200, plan.save(await body(req)))
+    }
+    if (m?.[2] === 'items' && req.method === 'PUT' && m[3]) {
       const { id, kind, ...data } = await body(req)
-      update.run(kind, JSON.stringify(data), Number(m[1]))
+      plan.update.run(kind, JSON.stringify(data), Number(m[3]))
       return send(res, 200, { ok: true })
     }
-    if (m && req.method === 'DELETE' && m[1]) {
-      remove.run(Number(m[1]))
+    if (m?.[2] === 'items' && req.method === 'DELETE' && m[3]) {
+      plan.remove.run(Number(m[3]))
       return send(res, 200, { ok: true })
     }
     if (req.method !== 'GET') return send(res, 404, { error: 'not found' })
