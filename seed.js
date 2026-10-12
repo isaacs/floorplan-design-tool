@@ -86,7 +86,7 @@ const labels = [
 
 // Floorplan image, cropped from the PDF at 200 dpi.
 export const background = {
-  src: '2316-lakeshore-6.jpg',
+  src: '2316-lakeshore-8.jpg',
   x: -24.1, y: -79.55, w: 389.0, h: 685.2,
 }
 
