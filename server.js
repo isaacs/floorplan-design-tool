@@ -1,12 +1,19 @@
 import { createServer } from 'node:http'
+import { createServer as createSecureServer } from 'node:https'
 import { readFile } from 'node:fs/promises'
-import { readdirSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import { extname, join, normalize } from 'node:path'
 
 const PORT = Number(process.env.PORT) || 3000
 const PUBLIC = join(import.meta.dirname, 'public')
 const PLANS = join(import.meta.dirname, 'plans')
+const TLS = join(import.meta.dirname, 'tls')
+
+// Serve HTTPS if tls/key.pem and tls/cert.pem exist
+const tls = existsSync(join(TLS, 'key.pem')) && existsSync(join(TLS, 'cert.pem'))
+  ? { key: readFileSync(join(TLS, 'key.pem')), cert: readFileSync(join(TLS, 'cert.pem')) }
+  : null
 
 // One plan per file in plans/, stored in <plan id>.db
 const openPlan = async file => {
@@ -72,7 +79,7 @@ const send = (res, code, obj) => {
   res.end(JSON.stringify(obj))
 }
 
-createServer(async (req, res) => {
+const handler = async (req, res) => {
   try {
     const { pathname } = new URL(req.url, 'http://x')
     if (pathname === '/api/plans' && req.method === 'GET') {
@@ -111,4 +118,8 @@ createServer(async (req, res) => {
   } catch (er) {
     send(res, 500, { error: String(er) })
   }
-}).listen(PORT, () => console.log(`floorplan: http://localhost:${PORT}`))
+}
+
+const server = tls ? createSecureServer(tls, handler) : createServer(handler)
+server.listen(PORT, () =>
+  console.log(`floorplan: ${tls ? 'https' : 'http'}://localhost:${PORT}`))
