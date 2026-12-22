@@ -1,3 +1,5 @@
 /backups
 /server.pid
 /tls
+/node_modules
+/.wrangler
