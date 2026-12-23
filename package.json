@@ -4,13 +4,9 @@
   "license": "SEE LICENSE IN LICENSE.md",
   "type": "module",
   "scripts": {
-    "start": "node server.js",
-    "deploy": "bash sync.sh",
-    "backup": "bash backup.sh",
-    "cf:dev": "wrangler dev",
-    "cf:deploy": "wrangler d1 migrations apply floorplan --remote && wrangler deploy",
-    "cf:import": "bash d1-import.sh",
-    "cf:backup": "mkdir -p backups && wrangler d1 export floorplan --remote --output=backups/d1-$(date -u +%Y-%m-%d-%H-%M-%S).sql"
+    "dev": "wrangler dev",
+    "deploy": "wrangler d1 migrations apply floorplan --remote && wrangler deploy",
+    "backup": "mkdir -p backups && wrangler d1 export floorplan --remote --output=backups/d1-$(date -u +%Y-%m-%d-%H-%M-%S).sql"
   },
   "devDependencies": {
     "wrangler": "^4.177.0"
